@@ -144,12 +144,17 @@ public class OpenPaymentsHttpClient implements IOpenPaymentsClient {
 
             var document = this.baseClient.send(request, com.fasterxml.jackson.databind.JsonNode.class);
             var keys = document.path("keys");
+            if (!keys.isArray()) {
+                throw new OpenPaymentsClientException(
+                    org.interledger.openpayments.exception.AOpenPaymentsException.Code.BAD_REQUEST,
+                    "Failed to deserialize response to: 'Ed25519Keys'.",
+                    null
+                );
+            }
             var supported = OpenPaymentsObjectMapper.get().createArrayNode();
-            if (keys.isArray()) {
-                for (var key : keys) {
-                    if (supportedKey(key)) {
-                        supported.add(key);
-                    }
+            for (var key : keys) {
+                if (supportedKey(key)) {
+                    supported.add(key);
                 }
             }
             var filtered = OpenPaymentsObjectMapper.get().createObjectNode();
