@@ -517,6 +517,16 @@ public class OpenPaymentsHttpClientTest {
             assertThrows(OpenPaymentsClientException.class,
                 () -> OpenPaymentsHttpClient.defaultClient((Client) null, "pem", "key-1"));
         }
+
+        @Test
+        void shouldRejectJwksResponseWithoutKeysArray() throws Exception {
+            when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofString())))
+                .thenReturn(createResponse("{}", 200));
+
+            var exception = assertThrows(OpenPaymentsClientException.class,
+                () -> opClient.walletAddress().keys("https://wallet.example.com"));
+            assertTrue(exception.getMessage().contains("Ed25519Keys"));
+        }
     }
 
     HttpResponse<String> createApiErrorResponse(int code, String description) {
