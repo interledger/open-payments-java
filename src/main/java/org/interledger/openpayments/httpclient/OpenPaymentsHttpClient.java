@@ -142,7 +142,41 @@ public class OpenPaymentsHttpClient implements IOpenPaymentsClient {
                     .timeout(Duration.of(this.baseClient.options.getTimeOutInSeconds(), SECONDS))
                     .build();
 
-            return this.baseClient.send(request, Ed25519Keys.class);
+            var document = this.baseClient.send(request, com.fasterxml.jackson.databind.JsonNode.class);
+            var keys = document.path("keys");
+            if (!keys.isArray()) {
+                throw new OpenPaymentsClientException(
+                    org.interledger.openpayments.exception.AOpenPaymentsException.Code.BAD_REQUEST,
+                    "Failed to deserialize response to: 'Ed25519Keys'.",
+                    null
+                );
+            }
+            var supported = OpenPaymentsObjectMapper.get().createArrayNode();
+            for (var key : keys) {
+                if (supportedKey(key)) {
+                    supported.add(key);
+                }
+            }
+            var filtered = OpenPaymentsObjectMapper.get().createObjectNode();
+            filtered.set("keys", supported);
+            try {
+                return OpenPaymentsObjectMapper.get().treeToValue(filtered, Ed25519Keys.class);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+                throw new OpenPaymentsClientException(
+                    org.interledger.openpayments.exception.AOpenPaymentsException.Code.BAD_REQUEST,
+                    "Failed to deserialize response to: 'Ed25519Keys'.",
+                    error
+                );
+            }
+        }
+
+        private static boolean supportedKey(com.fasterxml.jackson.databind.JsonNode key) {
+            return matches(key, "alg", "EdDSA") && matches(key, "kty", "OKP") && matches(key, "crv", "Ed25519");
+        }
+
+        private static boolean matches(com.fasterxml.jackson.databind.JsonNode key, String field, String expected) {
+            var value = key.get(field);
+            return value == null || !value.isTextual() || expected.equals(value.asText());
         }
     }
 

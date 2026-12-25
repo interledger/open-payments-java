@@ -44,12 +44,12 @@ public final class TestModels {
     public static Ed25519Keys createKeys() {
         var keys = new Ed25519Keys();
         var key = new Ed25519PublicKey();
-        key.setAlg("Ed25519");
+        key.setAlg("EdDSA");
         key.setX("X");
         key.setKid("kid");
-        key.setCrv("crv");
-        key.setUse("sign");
-        key.setKty("kty");
+        key.setCrv("Ed25519");
+        key.setUse("sig");
+        key.setKty("OKP");
         keys.setKeys(Set.of(key));
         return keys;
     }

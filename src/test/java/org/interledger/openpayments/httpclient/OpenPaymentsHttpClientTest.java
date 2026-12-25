@@ -517,6 +517,47 @@ public class OpenPaymentsHttpClientTest {
             assertThrows(OpenPaymentsClientException.class,
                 () -> OpenPaymentsHttpClient.defaultClient((Client) null, "pem", "key-1"));
         }
+
+        @Test
+        void shouldRejectJwksResponseWithoutKeysArray() throws Exception {
+            when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofString())))
+                .thenReturn(createResponse("{}", 200));
+
+            var exception = assertThrows(OpenPaymentsClientException.class,
+                () -> opClient.walletAddress().keys("https://wallet.example.com"));
+            assertTrue(exception.getMessage().contains("Ed25519Keys"));
+        }
+
+        @Test
+        void shouldSkipUnsupportedJwksKeysAndKeepSupportedKeys() throws Exception {
+            var body = """
+                {"keys":[
+                  {"kid":"key-1","alg":"EdDSA","kty":"OKP","crv":"Ed25519","x":"abc"},
+                  {"kid":"rsa-key","alg":"RS256","kty":"RSA","n":"abc","e":"AQAB"}
+                ]}
+                """;
+            when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofString())))
+                .thenReturn(createResponse(body, 200));
+
+            var keys = opClient.walletAddress().keys("https://wallet.example.com");
+            assertEquals(1, keys.getKeys().size());
+            assertEquals("key-1", keys.getKeys().iterator().next().getKid());
+        }
+
+        @Test
+        void shouldKeepMalformedEd25519JwksKey() throws Exception {
+            var body = """
+                {"keys":[
+                  {"kid":"key-1","alg":"EdDSA","kty":"OKP","crv":"Ed25519","x":"abc"},
+                  {"alg":"EdDSA","kty":"OKP","crv":"Ed25519","x":"abc"}
+                ]}
+                """;
+            when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofString())))
+                .thenReturn(createResponse(body, 200));
+
+            var keys = opClient.walletAddress().keys("https://wallet.example.com");
+            assertEquals(2, keys.getKeys().size());
+        }
     }
 
     HttpResponse<String> createApiErrorResponse(int code, String description) {
